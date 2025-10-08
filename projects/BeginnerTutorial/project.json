@@ -1,0 +1,14 @@
+{
+    "name": "BeginnerTutorial",
+    "version": "1.0.0",
+    "description": "BASIC project: BeginnerTutorial - Step-by-step BASIC programming tutorial",
+    "main_file": "01_introduction.bas",
+    "created_date": "2024-01-01T00:00:00.000000",
+    "basic_version": "BIDE",
+    "dependencies": [],
+    "settings": {
+        "auto_save": true,
+        "show_line_numbers": true,
+        "tab_size": 4
+    }
+} 

@@ -1,0 +1,17 @@
+{
+    "editor": {
+        "font_family": "Monospace",
+        "font_size": 12,
+        "background_color": "#000000",
+        "text_color": "#ffffff"
+    },
+    "output": {
+        "font_family": "Monospace",
+        "font_size": 11,
+        "background_color": "#000000",
+        "text_color": "#ffffff"
+    },
+    "layout": {
+        "output_position": "right"
+    }
+}

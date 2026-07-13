@@ -37,13 +37,28 @@ class InterpreterIO:
                     spaces_needed = 14 - current_pos if current_pos > 0 else 0
                     output += " " * spaces_needed
 
-        # Add newline unless the last separator was a semicolon
-        if (not hasattr(node, 'separators') or 
-            not node.separators or 
-            node.separators[-1] != TokenType.SEMICOLON):
+        # Add newline unless a semicolon trails the last printed item.
+        # (Not the same as "the last separator in the list was a
+        # semicolon" - that's the separator *before* the last item, which
+        # says nothing about whether anything follows it.)
+        if getattr(node, 'trailing_separator', None) != TokenType.SEMICOLON:
             output += "\n"
 
         self.output_func(output)
+        return None
+
+    def visit_cls(self, _node):
+        """Visit a CLS node (clear screen).
+
+        Console clearing has no meaning for a plain stdout/string-buffer
+        output_func (a CLI run, a test harness), so this is a no-op there
+        by design. A host that wants real screen clearing (e.g. the GUI's
+        console pane) can attach an object with a `clear_screen()` method
+        as `self.console_widget` before calling interpret().
+        """
+        console_widget = getattr(self, 'console_widget', None)
+        if console_widget is not None and hasattr(console_widget, 'clear_screen'):
+            console_widget.clear_screen()
         return None
 
     def visit_input(self, node):
@@ -79,8 +94,8 @@ class InterpreterIO:
                 input_str = ""
 
             # Convert input to appropriate type based on variable
-            var_name = var_node.name
-            
+            var_name = var_node.name.upper()
+
             if var_name.endswith('$'):
                 # String variable
                 value = Variable(input_str, 'STRING')
@@ -97,7 +112,7 @@ class InterpreterIO:
             # Handle array assignment if this is an array access
             if var_node.nodes:
                 # This is array assignment
-                array_name = var_node.name
+                array_name = var_node.name.upper()
                 indices = [self.visit(index_node).to_integer() for index_node in var_node.nodes]
 
                 # Check if array exists
@@ -144,7 +159,7 @@ class InterpreterIO:
             data_value = self.data_values[self.data_index]
             self.data_index += 1
 
-            var_name = var_node.name
+            var_name = var_node.name.upper()
 
             # Convert data value to appropriate type based on variable
             if var_name.endswith('$'):
@@ -166,7 +181,7 @@ class InterpreterIO:
             # Handle array assignment if this is an array access
             if var_node.nodes:
                 # This is array assignment
-                array_name = var_node.name
+                array_name = var_node.name.upper()
                 indices = [self.visit(index_node).to_integer() for index_node in var_node.nodes]
 
                 # Check if array exists

@@ -69,6 +69,7 @@ class NodeType(Enum):
     END_SUB = auto()
     END_FUNCTION = auto()
     RANDOM = auto()
+    CLS = auto()
 
 # Node class
 class Node:

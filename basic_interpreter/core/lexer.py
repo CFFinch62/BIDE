@@ -14,9 +14,9 @@ class Lexer:
         'AND', 'OR', 'NOT', 'XOR', 'EQV', 'IMP', 'MOD', 'AS',
         'INTEGER', 'LONG', 'SINGLE', 'DOUBLE', 'STRING', 'CONST',
         'TYPE', 'OPTION', 'BASE', 'DEFINT', 'DEFLNG', 'DEFSNG', 'DEFDBL', 'DEFSTR',
-        'SELECT', 'CASE',
+        'SELECT', 'CASE', 'CLS',
         # Built-in functions that can be called without parentheses
-        'RND', 'TIMER', 'DATE$', 'TIME$', 'INKEY$'
+        'RND', 'TIMER', 'DATE$', 'TIME$'
     ]
     
     def __init__(self, code: str):
@@ -27,11 +27,15 @@ class Lexer:
         
     def advance(self):
         """Advance the cursor position and set the current character"""
+        # Bump line_num when stepping *past* a newline (not when landing on
+        # one) so a multi-char token whose last advance() lands it on '\n'
+        # (e.g. a number or identifier at end-of-line) still gets tagged
+        # with the line it's actually on, not the line after it.
+        if self.current_char == '\n':
+            self.line_num += 1
         self.cursor_pos += 1
         if self.cursor_pos < len(self.code):
             self.current_char = self.code[self.cursor_pos]
-            if self.current_char == '\n':
-                self.line_num += 1
         else:
             self.current_char = None
             

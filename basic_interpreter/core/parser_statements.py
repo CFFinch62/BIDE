@@ -68,6 +68,8 @@ class ParserStatements:
                 return self.gosub_stmt()
             elif keyword == 'CALL':
                 return self.call_stmt()
+            elif keyword == 'CLS':
+                return self.cls_stmt()
             elif keyword == 'EXIT':
                 return self.exit_stmt()
             elif keyword == 'END':
@@ -135,19 +137,27 @@ class ParserStatements:
 
         expressions = []
         separators = []  # Track whether items are separated by ; or ,
+        # Whether a ; or , immediately follows the *last* item (as opposed
+        # to just being the last entry in `separators`, which is the
+        # separator before the last item, not after it) - this is what
+        # decides whether PRINT suppresses its trailing newline.
+        trailing_separator = None
 
         # Parse the list of expressions to print
         while self.current_token.type != TokenType.NONE and self.current_token.type != TokenType.NL and self.current_token.type != TokenType.SEP:
             # Handle empty PRINT
             if self.current_token.type in [TokenType.SEMICOLON, TokenType.COMMA]:
+                trailing_separator = self.current_token.type
                 separators.append(self.current_token.type)
                 self.advance()
                 continue
 
             expressions.append(self.expr())
+            trailing_separator = None
 
             # Check for separator
             if self.current_token.type in [TokenType.SEMICOLON, TokenType.COMMA]:
+                trailing_separator = self.current_token.type
                 separators.append(self.current_token.type)
                 self.advance()
             else:
@@ -157,6 +167,7 @@ class ParserStatements:
         # Create the PRINT node with expressions and separator info
         print_node = Node(NodeType.PRINT, nodes=expressions, line_num=line_num)
         print_node.separators = separators
+        print_node.trailing_separator = trailing_separator
 
         return print_node
 
@@ -188,7 +199,7 @@ class ParserStatements:
                     self.cursor_pos = saved_pos
                     self.current_token = self.tokens[self.cursor_pos] if self.cursor_pos < len(self.tokens) else Token(TokenType.NONE)
                     prompt = None
-            except:
+            except Exception:
                 # If expression parsing failed, restore position and continue without prompt
                 self.cursor_pos = saved_pos
                 self.current_token = self.tokens[self.cursor_pos] if self.cursor_pos < len(self.tokens) else Token(TokenType.NONE)
@@ -234,11 +245,21 @@ class ParserStatements:
         line_num = self.current_token.line_num
         self.advance()
 
+        # Track whether we saw '(' at all, since parse_array_indices()
+        # returns [] both for "no parens" and for "empty parens" - we need
+        # to tell those apart below.
+        saw_parens = self.current_token.type == TokenType.LPAREN
+
         # Handle array indexing
         indices = self.parse_array_indices(line_num)
 
         # Check for assignment operator
         if self.current_token.type != TokenType.EQ:
+            if saw_parens:
+                # Not an array assignment after all - this is a bare
+                # `Name(args)` statement calling a user SUB/FUNCTION
+                # without the CALL keyword (e.g. `Greet("World")`).
+                return Node(NodeType.FUNCTION_CALL, name=var_name, nodes=indices, line_num=line_num)
             raise Exception(f"Expected = in assignment at line {line_num}")
 
         self.advance()  # Skip =
@@ -254,6 +275,12 @@ class ParserStatements:
             assign_node.nodes.extend(indices)
 
         return assign_node
+
+    def cls_stmt(self):
+        """Parse a CLS (clear screen) statement"""
+        line_num = self.current_token.line_num
+        self.advance()  # Skip CLS
+        return Node(NodeType.CLS, line_num=line_num)
 
     def dim_stmt(self):
         """Parse a DIM statement - supports both variable and array declarations"""

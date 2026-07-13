@@ -1,0 +1,4 @@
+# Dependencies for running the test suite. Deliberately does not include
+# requirements.txt/PyQt6 - the tests exercise the interpreter core, which
+# imports fine without the GUI toolkit installed.
+pytest>=7.0

@@ -197,7 +197,7 @@ class ProjectManager(QObject):
         try:
             with open(config_file, 'r') as f:
                 return json.load(f)
-        except:
+        except Exception:
             return None
     
     def get_current_project(self):

@@ -47,12 +47,12 @@ class InterpreterControl:
                         raise Exception(f"Line number {target_line} not found")
                     continue
                 elif statement.name is not None:
-                    target_label = statement.name
+                    target_label = statement.name.upper()
                     # Use pre-collected labels
                     if target_label in self.labels:
                         # Find the statement with this label in the current block
                         for j, stmt in enumerate(statements):
-                            if stmt.type == NodeType.LABEL and stmt.name == target_label:
+                            if stmt.type == NodeType.LABEL and stmt.name.upper() == target_label:
                                 # Jump to this line
                                 i = j
                                 break
@@ -231,7 +231,7 @@ class InterpreterControl:
         end_expr = for_node.nodes[2]
         step_expr = for_node.nodes[3] if len(for_node.nodes) > 3 else None
 
-        var_name = var_node.name
+        var_name = var_node.name.upper()
         start_val = self.visit(start_expr).to_single()
         end_val = self.visit(end_expr).to_single()
         step_val = self.visit(step_expr).to_single() if step_expr else 1.0

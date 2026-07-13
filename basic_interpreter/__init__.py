@@ -9,4 +9,12 @@ __version__ = "1.0.0"
 __author__ = "Chuck Finch - Fragillidae Software"
 
 from .core import *
-from .gui import *
+
+try:
+    from .gui import *
+except Exception as exc:  # pragma: no cover - depends on optional GUI dependencies
+    GUI_IMPORT_ERROR = exc
+else:
+    GUI_IMPORT_ERROR = None
+
+__all__ = [name for name in globals() if not name.startswith('_')]

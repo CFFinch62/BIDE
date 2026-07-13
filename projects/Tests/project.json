@@ -1,0 +1,14 @@
+{
+    "name": "Tests",
+    "version": "1.0.0",
+    "description": "BASIC project: Tests",
+    "main_file": "src/main.bas",
+    "created_date": "2026-07-01T19:26:16.395396",
+    "basic_version": "BIDE",
+    "dependencies": [],
+    "settings": {
+        "auto_save": true,
+        "show_line_numbers": true,
+        "tab_size": 4
+    }
+}

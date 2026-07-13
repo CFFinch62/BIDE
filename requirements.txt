@@ -1,0 +1,4 @@
+# Runtime dependency for the BIDE GUI (bide.py / basic_interpreter.gui).
+# The interpreter core (basic_interpreter.core, basic_interpreter.cli) has
+# no third-party dependencies at all - only the GUI needs this.
+PyQt6>=6.4

@@ -19,7 +19,7 @@ import io
 import contextlib
 from basic_interpreter.core import Lexer, Parser, Interpreter
 
-class TestResult:
+class CaseResult:
     def __init__(self, name, success, output="", error=""):
         self.name = name
         self.success = success
@@ -73,7 +73,7 @@ class BasicTester:
                 success = True  # Just check it doesn't crash
                 error = ""
             
-            result = TestResult(name, success, output, error)
+            result = CaseResult(name, success, output, error)
             
         except Exception as e:
             if should_fail:
@@ -85,7 +85,7 @@ class BasicTester:
                 error = str(e)
                 output = ""
             
-            result = TestResult(name, success, output, error)
+            result = CaseResult(name, success, output, error)
         
         self.results.append(result)
         if result.success:

@@ -4,9 +4,11 @@ Built-in functions and user-defined SUB/FUNCTION handling for the BASIC interpre
 
 import math
 import random
+import re
 import datetime
 
 from .variable import Variable
+from .platform_io import read_key_nonblocking
 
 
 class InterpreterFunctions:
@@ -150,24 +152,32 @@ class InterpreterFunctions:
             if len(args) != 1:
                 raise Exception(f"STR$ expects 1 argument, got {len(args)}")
             num_val = args[0].to_single()
+            # Whole-number floats print without a trailing ".0", matching
+            # BASIC's own PRINT formatting (see Variable.__str__).
+            if num_val.is_integer():
+                num_str = str(int(num_val))
+            else:
+                num_str = str(num_val)
             # STR$ adds a leading space for positive numbers
             if num_val >= 0:
-                return Variable(" " + str(num_val), 'STRING')
+                return Variable(" " + num_str, 'STRING')
             else:
-                return Variable(str(num_val), 'STRING')
+                return Variable(num_str, 'STRING')
 
         elif func_name == 'VAL':
             if len(args) != 1:
                 raise Exception(f"VAL expects 1 argument, got {len(args)}")
+            # VAL parses the longest valid numeric prefix of the string
+            # (e.g. VAL("123abc") is 123), not the whole string at once.
             string_val = args[0].to_string().strip()
-            try:
-                # Try to parse as number
-                if '.' in string_val:
-                    return Variable(float(string_val), 'SINGLE')
-                else:
-                    return Variable(int(string_val), 'INTEGER')
-            except ValueError:
+            match = re.match(r'[+-]?\d*\.?\d+([eE][+-]?\d+)?', string_val)
+            if not match or match.group(0) in ('', '+', '-'):
                 return Variable(0, 'INTEGER')
+            num_str = match.group(0)
+            if '.' in num_str or 'e' in num_str or 'E' in num_str:
+                return Variable(float(num_str), 'SINGLE')
+            else:
+                return Variable(int(num_str), 'INTEGER')
 
         elif func_name == 'SPACE$':
             if len(args) != 1:
@@ -226,7 +236,7 @@ class InterpreterFunctions:
                     return Variable(0, 'INTEGER')  # Not found
                 else:
                     return Variable(position + 1, 'INTEGER')  # Convert to 1-based indexing
-            except:
+            except Exception:
                 return Variable(0, 'INTEGER')
 
         elif func_name == 'UCASE$':
@@ -264,9 +274,9 @@ class InterpreterFunctions:
         elif func_name == 'CLNG':
             if len(args) != 1:
                 raise Exception(f"CLNG expects 1 argument, got {len(args)}")
-            # Convert to long integer
+            # Convert to long integer with rounding (like CINT, not truncation)
             val = args[0].to_single()
-            return Variable(int(val), 'INTEGER')
+            return Variable(int(round(val)), 'INTEGER')
 
         elif func_name == 'CSNG':
             if len(args) != 1:
@@ -311,13 +321,26 @@ class InterpreterFunctions:
         elif func_name == 'INKEY$':
             if len(args) != 0:
                 raise Exception(f"INKEY$ expects 0 arguments, got {len(args)}")
-            # Non-blocking keyboard input - return empty string for educational IDE
-            # In a real implementation, this would check for keyboard input without blocking
-            # For educational purposes, we return empty string to avoid blocking the program
-            return Variable("", 'STRING')
+            # Best-effort non-blocking single-key read; see platform_io.py
+            # for the platform-specific behavior and limitations.
+            return Variable(read_key_nonblocking(), 'STRING')
 
         else:
             raise Exception(f"Unknown function: {func_name}")
+
+    def visit_call(self, node):
+        """Visit a CALL node (explicit `CALL Sub(args)` statement)"""
+        name = node.name.upper()
+        args = [self.visit(arg_node) for arg_node in node.nodes]
+
+        if name in self.subs:
+            self.call_sub(name, args)
+        elif name in self.functions:
+            self.call_function(name, args)
+        else:
+            raise Exception(f"SUB {node.name} not defined")
+
+        return None
 
     def call_sub(self, sub_name, args):
         """Call a SUB"""
@@ -334,9 +357,10 @@ class InterpreterFunctions:
         # Save current variable state
         saved_vars = self.variables.copy()
 
-        # Set up parameters
+        # Set up parameters (uppercased, same case-folding as every other
+        # variable, so the body can refer to them in any case)
         for i, param_name in enumerate(expected_params):
-            self.variables[param_name] = args[i]
+            self.variables[param_name.upper()] = args[i]
 
         # Execute SUB body
         try:
@@ -371,21 +395,29 @@ class InterpreterFunctions:
         # Initialize function return value
         self.return_value = Variable(0, 'SINGLE')
 
-        # Set up parameters
+        # Set up parameters (uppercased, same case-folding as every other
+        # variable, so the body can refer to them in any case)
         for i, param_name in enumerate(expected_params):
-            self.variables[param_name] = args[i]
+            self.variables[param_name.upper()] = args[i]
 
         # Execute FUNCTION body
+        explicit_return = False
         try:
             for stmt in getattr(func_node, 'body', []):
                 self.visit(stmt)
                 # Check for early return
                 if hasattr(self, 'function_returned') and self.function_returned:
                     self.function_returned = False
+                    explicit_return = True
                     break
         finally:
-            # Get return value before restoring state
+            # An explicit `RETURN expr` always wins. Otherwise, fall back
+            # to the classic BASIC idiom of assigning the function's own
+            # name as its return value (e.g. `Square = n * n`), since that
+            # assignment just landed in self.variables like any other var.
             result = self.return_value
+            if not explicit_return and func_name in self.variables:
+                result = self.variables[func_name]
             # Restore variable state
             self.variables = saved_vars
             self.return_value = saved_return_value

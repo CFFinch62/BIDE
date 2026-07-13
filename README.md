@@ -258,9 +258,21 @@ result = Square(5)
 ## Getting Started
 
 ### Installation
-1. Ensure Python 3.6+ and PyQt6 are installed
-2. Clone or download the BIDE project
-3. Run `python bide.py` from the BIDE directory
+1. Clone or download the BIDE project
+2. Create and activate a virtual environment:
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate  # on Windows: .venv\Scripts\activate
+   ```
+3. Install dependencies:
+   ```bash
+   pip install -r requirements.txt        # PyQt6, needed to run the GUI
+   pip install -r requirements-dev.txt    # pytest, only needed to run tests
+   ```
+4. Run `python bide.py` from the BIDE directory
+
+The interpreter core (`basic_interpreter.core`, `basic_interpreter.cli`) has
+no third-party dependencies - only the GUI needs PyQt6.
 
 ### Your First Program
 1. Start BIDE

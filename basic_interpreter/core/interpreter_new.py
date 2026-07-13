@@ -77,6 +77,7 @@ class Interpreter(
 
     def get_variable_value(self, var_name):
         """Get the value of a variable (for debugging/testing)"""
+        var_name = var_name.upper()
         if var_name in self.variables:
             return self.variables[var_name].value
         return None
@@ -84,10 +85,11 @@ class Interpreter(
     def set_variable_value(self, var_name, value, var_type='SINGLE'):
         """Set the value of a variable (for debugging/testing)"""
         from .variable import Variable
-        self.variables[var_name] = Variable(value, var_type)
+        self.variables[var_name.upper()] = Variable(value, var_type)
 
     def get_array_value(self, array_name, *indices):
         """Get the value of an array element (for debugging/testing)"""
+        array_name = array_name.upper()
         if array_name not in self.arrays:
             return None
         

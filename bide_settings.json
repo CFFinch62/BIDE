@@ -1,15 +1,15 @@
 {
     "editor": {
-        "font_family": "Monospace",
-        "font_size": 12,
-        "background_color": "#000000",
-        "text_color": "#ffffff"
+        "font_family": "MesloLGS NF",
+        "font_size": 14,
+        "background_color": "#000066",
+        "text_color": "#00ff00"
     },
     "output": {
         "font_family": "Monospace",
-        "font_size": 11,
-        "background_color": "#000000",
-        "text_color": "#ffffff"
+        "font_size": 12,
+        "background_color": "#000066",
+        "text_color": "#00ff00"
     },
     "layout": {
         "output_position": "right"

@@ -9,6 +9,7 @@ import datetime
 from .ast_nodes import NodeType
 from .tokens import TokenType
 from .variable import Variable
+from .platform_io import read_key_nonblocking
 
 
 class ExitException(Exception):
@@ -72,14 +73,17 @@ class InterpreterCore:
             for child_node in node.nodes:
                 self.collect_definitions(child_node)
         elif node.type == NodeType.SUB:
-            # Store SUB definition
-            self.subs[node.name] = node
+            # Store SUB definition. Keyed uppercase because every call site
+            # (visit_function_call, visit_call, visit_var_access) uppercases
+            # the name it looks up with, to make SUB/FUNCTION names
+            # case-insensitive like the rest of the language.
+            self.subs[node.name.upper()] = node
         elif node.type == NodeType.FUNCTION:
-            # Store FUNCTION definition
-            self.functions[node.name] = node
+            # Store FUNCTION definition (see case-folding note above)
+            self.functions[node.name.upper()] = node
         elif node.type == NodeType.LABEL:
-            # Store label
-            self.labels[node.name] = node
+            # Store label (uppercase, same case-folding as everything else)
+            self.labels[node.name.upper()] = node
         elif node.type == NodeType.DATA:
             # Collect DATA values during first pass
             for value_node in node.nodes:
@@ -93,7 +97,7 @@ class InterpreterCore:
                     try:
                         value = self.visit(value_node)
                         self.data_values.append(value)
-                    except:
+                    except Exception:
                         # If evaluation fails, treat as string
                         self.data_values.append(Variable(str(value_node.name), 'STRING'))
 
@@ -127,32 +131,45 @@ class InterpreterCore:
 
     def visit_var_access(self, node):
         """Visit a VAR_ACCESS node (variable reference)"""
-        var_name = node.name
+        # Variable/array names are case-folded to uppercase so that `x` and
+        # `X` (and `Square`/`SQUARE`) refer to the same thing, matching how
+        # SUB/FUNCTION names are already folded.
+        var_name = node.name.upper()
 
         # Check if this is array access (has indices)
         if node.nodes:
-            # This is array access: arr(1)
+            # The parser can't tell array access (arr(1)) apart from a
+            # user-defined FUNCTION/SUB call written without the CALL
+            # keyword (Square(5)) - both parse as VAR_ACCESS with args as
+            # "indices". Resolve the ambiguity here, once definitions have
+            # been collected: prefer a matching FUNCTION/SUB, else array.
+            if var_name in self.functions:
+                args = [self.visit(arg_node) for arg_node in node.nodes]
+                return self.call_function(var_name, args)
+            if var_name in self.subs:
+                args = [self.visit(arg_node) for arg_node in node.nodes]
+                self.call_sub(var_name, args)
+                return None
             return self.visit_array(node)
 
         # Check for special system functions that can be called without parentheses
-        if var_name.upper() == 'DATE$':
+        if var_name == 'DATE$':
             current_date = datetime.datetime.now()
             date_str = current_date.strftime("%m-%d-%Y")
             return Variable(date_str, 'STRING')
-        elif var_name.upper() == 'TIME$':
+        elif var_name == 'TIME$':
             current_time = datetime.datetime.now()
             time_str = current_time.strftime("%H:%M:%S")
             return Variable(time_str, 'STRING')
-        elif var_name.upper() == 'TIMER':
+        elif var_name == 'TIMER':
             current_time = datetime.datetime.now()
             midnight = current_time.replace(hour=0, minute=0, second=0, microsecond=0)
             seconds_since_midnight = (current_time - midnight).total_seconds()
             return Variable(seconds_since_midnight, 'SINGLE')
-        elif var_name.upper() == 'INKEY$':
-            # Non-blocking keyboard input - return empty string for educational IDE
-            # In a real implementation, this would check for keyboard input without blocking
-            # For educational purposes, we return empty string to avoid blocking the program
-            return Variable("", 'STRING')
+        elif var_name == 'INKEY$':
+            # Best-effort non-blocking single-key read; see platform_io.py
+            # for the platform-specific behavior and limitations.
+            return Variable(read_key_nonblocking(), 'STRING')
 
         # Regular variable access
         # Check if variable exists
@@ -173,7 +190,7 @@ class InterpreterCore:
 
     def visit_var_assign(self, node):
         """Visit a VAR_ASSIGN node (variable assignment)"""
-        var_name = node.name
+        var_name = node.name.upper()
 
         # Check if this is an array assignment (has indices)
         if len(node.nodes) > 1:
@@ -198,7 +215,7 @@ class InterpreterCore:
 
     def visit_array(self, node):
         """Visit an ARRAY node (array access)"""
-        array_name = node.name
+        array_name = node.name.upper()
         indices = [self.visit(index_node).to_integer() for index_node in node.nodes]
 
         # Check if array exists
@@ -222,7 +239,7 @@ class InterpreterCore:
 
     def visit_array_assign(self, node):
         """Visit an array assignment"""
-        array_name = node.name
+        array_name = node.name.upper()
         value = self.visit(node.nodes[0])
         indices = [self.visit(index_node).to_integer() for index_node in node.nodes[1:]]
 
@@ -249,7 +266,7 @@ class InterpreterCore:
 
     def visit_dim(self, node):
         """Visit a DIM node (variable or array declaration with static typing)"""
-        var_name = node.name
+        var_name = node.name.upper()
         var_type = getattr(node, 'var_type', None)
         is_array = getattr(node, 'is_array', False)
 

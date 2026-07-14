@@ -8,10 +8,10 @@
     "output": {
         "font_family": "Monospace",
         "font_size": 12,
-        "background_color": "#000066",
-        "text_color": "#00ff00"
+        "background_color": "#000000",
+        "text_color": "#9a9996"
     },
     "layout": {
-        "output_position": "right"
+        "output_position": "below"
     }
 }

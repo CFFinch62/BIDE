@@ -2,3 +2,7 @@
 # The interpreter core (basic_interpreter.core, basic_interpreter.cli) has
 # no third-party dependencies at all - only the GUI needs this.
 PyQt6>=6.4
+
+# Needed to build a standalone binary with build.py (see requirements-dev.txt
+# for test-only dependencies).
+pyinstaller>=6.0.0

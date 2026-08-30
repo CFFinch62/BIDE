@@ -1,4 +1,5 @@
 import os
+import sys
 from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                            QTextEdit, QPushButton, QFileDialog, QSplitter,
                            QMenuBar, QMenu, QStatusBar, QDialog, QMessageBox,
@@ -814,7 +815,8 @@ class BasicIDE(QMainWindow):
                 py_file_path = py_file.name
 
             # Start the Python process
-            self.process.start("python3", [py_file_path])
+            program, args = self._script_runner_command(py_file_path)
+            self.process.start(program, args)
 
             self.status_bar.showMessage("Running interactive code...")
 
@@ -822,6 +824,19 @@ class BasicIDE(QMainWindow):
             self.output_console.insertPlainText(f"Error setting up interactive execution: {str(e)}\n")
             self.status_bar.showMessage(f"Error: {str(e)}")
             self.hide_input_controls()
+
+    def _script_runner_command(self, script_path):
+        """Return the (program, args) used to execute a generated helper script.
+
+        A frozen build must re-launch this executable rather than an external
+        python3: basic_interpreter is compiled into the binary, so a separate
+        interpreter cannot import it. Running from source, use the interpreter
+        that is already running so the project's venv is used instead of
+        whatever python3 happens to be first on PATH.
+        """
+        if getattr(sys, "frozen", False):
+            return sys.executable, ["--exec-script", script_path]
+        return sys.executable or "python3", [script_path]
 
     def _create_basic_simulation_script(self, basic_code, temp_file_path):
         """Create a Python script that simulates BASIC execution with proper input handling."""
